@@ -1,0 +1,11 @@
+{
+  "name": "writing",
+  "description": "Solo songwriting — guitar armed, keyboard MIDI track armed, quiet and intimate",
+  "tempo": 80,
+  "actions": [
+    {"type": "arm_track", "name_contains": "Guitar", "monitoring": 1},
+    {"type": "arm_track", "name_contains": "MIDI", "monitoring": 1},
+    {"type": "disarm_track", "name_contains": "Vocal"},
+    {"type": "select_track", "name_contains": "Guitar"}
+  ]
+}

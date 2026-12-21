@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Menlo, Consolas, monospace">
+<rect width="1280" height="720" fill="#14161a"/>
+<text x="40" y="52" fill="#f2f2f2" font-size="26" font-weight="bold" font-family="Helvetica Neue, Arial, sans-serif">ClaudeBridge</text>
+<text x="222" y="52" fill="#9aa3ad" font-size="17" font-family="Helvetica Neue, Arial, sans-serif">Ableton Live 12 as a local HTTP API</text>
+<rect x="40" y="78" width="730" height="506" rx="10" fill="#0c0d10" stroke="#2c3138"/>
+<rect x="40" y="78" width="730" height="34" rx="10" fill="#22262c"/><rect x="40" y="100" width="730" height="12" fill="#22262c"/>
+<circle cx="62" cy="95" r="6" fill="#ff5f57"/>
+<circle cx="82" cy="95" r="6" fill="#febc2e"/>
+<circle cx="102" cy="95" r="6" fill="#28c840"/>
+<text x="405" y="100" fill="#9aa3ad" font-size="13" text-anchor="middle">terminal</text>
+<text x="60" y="140" fill="#e6e6e6" font-size="15" xml:space="preserve">$ curl -s http://127.0.0.1:8766/status</text>
+<text x="60" y="162" fill="#7fd1a0" font-size="15" xml:space="preserve">{"bpm": 92.0, "time_sig": "4/4", "track_count": 4,</text>
+<text x="60" y="184" fill="#7fd1a0" font-size="15" xml:space="preserve"> "return_count": 2, "playing": false}</text>
+<text x="750" y="184" fill="#e0b45c" font-size="13" text-anchor="end" font-family="Helvetica Neue, Arial, sans-serif">&#8592; read the session</text>
+<text x="60" y="228" fill="#e6e6e6" font-size="15" xml:space="preserve">$ curl -s -X POST http://127.0.0.1:8766/create_track \</text>
+<text x="60" y="250" fill="#e6e6e6" font-size="15" xml:space="preserve">    -d '{"type": "midi", "name": "Keys"}'</text>
+<text x="60" y="272" fill="#7fd1a0" font-size="15" xml:space="preserve">{"index": 4, "name": "Keys"}</text>
+<text x="750" y="272" fill="#e0b45c" font-size="13" text-anchor="end" font-family="Helvetica Neue, Arial, sans-serif">&#8592; add a MIDI track</text>
+<text x="60" y="316" fill="#e6e6e6" font-size="15" xml:space="preserve">$ curl -s -X POST http://127.0.0.1:8766/load_device \</text>
+<text x="60" y="338" fill="#e6e6e6" font-size="15" xml:space="preserve">    -d '{"track": 4, "name": "Operator"}'</text>
+<text x="60" y="360" fill="#7fd1a0" font-size="15" xml:space="preserve">{"ok": true, "loaded": "Operator"}</text>
+<text x="750" y="360" fill="#e0b45c" font-size="13" text-anchor="end" font-family="Helvetica Neue, Arial, sans-serif">&#8592; load an instrument by name</text>
+<text x="60" y="404" fill="#e6e6e6" font-size="15" xml:space="preserve">$ cb get "tracks[0].name"</text>
+<text x="60" y="426" fill="#7fd1a0" font-size="15" xml:space="preserve">"Drums"</text>
+<text x="750" y="426" fill="#e0b45c" font-size="13" text-anchor="end" font-family="Helvetica Neue, Arial, sans-serif">&#8592; generic LOM read through the CLI</text>
+<text x="60" y="470" fill="#e6e6e6" font-size="15" xml:space="preserve">$ cb set tempo 96</text>
+<text x="60" y="492" fill="#7fd1a0" font-size="15" xml:space="preserve">{"ok": true}</text>
+<text x="750" y="492" fill="#e0b45c" font-size="13" text-anchor="end" font-family="Helvetica Neue, Arial, sans-serif">&#8592; generic LOM write</text>
+<text x="820" y="100" fill="#9aa3ad" font-size="14" font-family="Helvetica Neue, Arial, sans-serif">How a request travels</text>
+<rect x="820" y="116" width="420" height="66" rx="8" fill="#1d2127" stroke="#3a414a"/>
+<text x="1030.0" y="143" fill="#f2f2f2" font-size="16" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-weight="bold">Agent, script, curl, or the cb CLI</text>
+<text x="1030.0" y="165" fill="#9aa3ad" font-size="13" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif">anything that can send HTTP</text>
+<line x1="1030.0" y1="182" x2="1030.0" y2="225" stroke="#6b7480" stroke-width="2"/>
+<path d="M1024.0,224 L1036.0,224 L1030.0,232 Z" fill="#6b7480"/>
+<text x="1044.0" y="212.0" fill="#e0b45c" font-size="13" font-family="Helvetica Neue, Arial, sans-serif">HTTP + JSON, port 8766 to 8775</text>
+<rect x="820" y="232" width="420" height="84" rx="8" fill="#1d2127" stroke="#3a414a"/>
+<text x="1030.0" y="259" fill="#f2f2f2" font-size="16" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-weight="bold">HTTP server thread</text>
+<text x="1030.0" y="281" fill="#9aa3ad" font-size="13" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif">runs inside Live, started by the Remote Script</text>
+<text x="1030.0" y="300" fill="#9aa3ad" font-size="13" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif">puts each request on a queue</text>
+<line x1="1030.0" y1="316" x2="1030.0" y2="359" stroke="#6b7480" stroke-width="2"/>
+<path d="M1024.0,358 L1036.0,358 L1030.0,366 Z" fill="#6b7480"/>
+<text x="1044.0" y="346.0" fill="#e0b45c" font-size="13" font-family="Helvetica Neue, Arial, sans-serif">queue</text>
+<rect x="820" y="366" width="420" height="84" rx="8" fill="#1d2127" stroke="#3a414a"/>
+<text x="1030.0" y="393" fill="#f2f2f2" font-size="16" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-weight="bold">Live main thread</text>
+<text x="1030.0" y="415" fill="#9aa3ad" font-size="13" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif">update_display() drains the queue</text>
+<text x="1030.0" y="434" fill="#9aa3ad" font-size="13" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif">so every API call runs where Live expects it</text>
+<line x1="1030.0" y1="450" x2="1030.0" y2="493" stroke="#6b7480" stroke-width="2"/>
+<path d="M1024.0,492 L1036.0,492 L1030.0,500 Z" fill="#6b7480"/>
+<text x="1044.0" y="480.0" fill="#e0b45c" font-size="13" font-family="Helvetica Neue, Arial, sans-serif">Python API</text>
+<rect x="820" y="500" width="420" height="84" rx="8" fill="#232018" stroke="#6b5a2e"/>
+<text x="1030.0" y="527" fill="#f2f2f2" font-size="16" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-weight="bold">Live Object Model</text>
+<text x="1030.0" y="549" fill="#9aa3ad" font-size="13" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif">song, tracks, clips, devices, parameters, browser</text>
+<text x="1030.0" y="568" fill="#9aa3ad" font-size="13" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif">82 named routes, one of them a generic /lom path proxy</text>
+<text x="820" y="622" fill="#9aa3ad" font-size="13" font-family="Helvetica Neue, Arial, sans-serif">No authentication. Keep it on a machine and network you trust.</text>
+<text x="40" y="680" fill="#9aa3ad" font-size="13" font-family="Helvetica Neue, Arial, sans-serif">Illustrative example, not a recording. Response shapes follow the code; track names and values are made up.</text>
+<text x="40" y="700" fill="#6b7480" font-size="12" font-family="Helvetica Neue, Arial, sans-serif">Not affiliated with or endorsed by Ableton or Anthropic.</text>
+</svg>

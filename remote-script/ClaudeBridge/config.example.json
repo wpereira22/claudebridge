@@ -1,0 +1,12 @@
+{
+  "bind_host": "127.0.0.1",
+  "sample_dirs": [
+    "~/Music/Ableton/User Library/Samples",
+    "~/Music/Samples"
+  ],
+  "data_dir": "~/.claudebridge",
+  "freesound_download_dir": "~/Music/Samples/Claude Downloads",
+  "freesound_keychain_service": "claudebridge.freesound_key",
+  "freesound_keychain_account": "",
+  "freesound_key_file": "~/.freesound_key"
+}

@@ -1,0 +1,25 @@
+{
+  "name": "claudebridge-cli",
+  "version": "0.1.0",
+  "description": "CLI for controlling Ableton Live via ClaudeBridge",
+  "bin": {
+    "cb": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "postbuild": "node -e \"const f='dist/index.js',c=require('fs').readFileSync(f,'utf8');if(!c.startsWith('#!/'))require('fs').writeFileSync(f,'#!/usr/bin/env node\\n'+c);\"",
+    "dev": "tsc --watch",
+    "prepublishOnly": "npm run build"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.1.0",
+    "typescript": "^6.0.3"
+  }
+}

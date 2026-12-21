@@ -1,0 +1,11 @@
+{
+  "name": "producing",
+  "description": "Production mode — drum rack front, synth armed for step sequencer",
+  "tempo": 95,
+  "actions": [
+    {"type": "disarm_track", "name_contains": "Guitar"},
+    {"type": "disarm_track", "name_contains": "Vocal"},
+    {"type": "select_track", "name_contains": "Drum"},
+    {"type": "arm_track", "name_contains": "MIDI", "monitoring": 0}
+  ]
+}

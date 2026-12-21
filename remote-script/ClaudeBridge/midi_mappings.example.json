@@ -1,0 +1,70 @@
+[
+  {
+    "cc": 21,
+    "channel": 1,
+    "action": "looper_stop",
+    "track": 1,
+    "device": 3
+  },
+  {
+    "cc": 22,
+    "channel": 1,
+    "action": "looper_undo",
+    "track": 1,
+    "device": 3
+  },
+  {
+    "cc": 23,
+    "channel": 1,
+    "action": "looper_clear",
+    "track": 1,
+    "device": 3
+  },
+  {
+    "cc": 24,
+    "channel": 1,
+    "action": "param",
+    "track": 0,
+    "device": 4,
+    "param": "Device On"
+  },
+  {
+    "cc": 25,
+    "channel": 1,
+    "action": "param",
+    "track": 1,
+    "device": 2,
+    "param": "Device On"
+  },
+  {
+    "cc": 20,
+    "channel": 1,
+    "action": "looper_cycle",
+    "track": 0,
+    "device": 8
+  },
+  {
+    "cc": 26,
+    "channel": 1,
+    "action": "param",
+    "track": 4,
+    "device": 2,
+    "param": "Device On"
+  },
+  {
+    "cc": 27,
+    "channel": 1,
+    "action": "param",
+    "track": 4,
+    "device": 4,
+    "param": "Device On"
+  },
+  {
+    "cc": 28,
+    "channel": 1,
+    "action": "param",
+    "track": 4,
+    "device": 3,
+    "param": "Device On"
+  }
+]

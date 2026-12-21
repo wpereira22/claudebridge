@@ -1,0 +1,10 @@
+{
+  "name": "tracking",
+  "description": "Recording vocals and guitar together",
+  "tempo": null,
+  "actions": [
+    {"type": "arm_track", "name_contains": "Guitar", "monitoring": 1},
+    {"type": "arm_track", "name_contains": "Vocal", "monitoring": 1},
+    {"type": "select_track", "name_contains": "Vocal"}
+  ]
+}

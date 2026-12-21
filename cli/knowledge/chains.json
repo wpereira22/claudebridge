@@ -1,0 +1,151 @@
+{
+  "vocal": {
+    "default": {
+      "description": "Warm singer-songwriter vocal. Natural compression, subtle pitch correction, intimate reverb.",
+      "devices": [
+        {"name": "EQ Eight", "params": {
+          "1 Frequency": 120, "1 Gain": -4.0, "1 Mode": 0,
+          "4 Frequency": 8000, "4 Gain": 1.5,
+          "8 Frequency": 16000, "8 Gain": -2.0
+        }},
+        {"name": "Compressor", "params": {
+          "Threshold": -18.0, "Ratio": 3.5, "Attack": 15.0,
+          "Release": 80.0, "Gain": 2.0, "Knee": 6.0
+        }},
+        {"name": "Auto Shift", "params": {
+          "Quantizer Active": 1.0, "Quantizer Root": 5,
+          "Quantizer Internal Scale": 1, "Quantizer Amount": 0.75,
+          "Quantizer Smooth": 0.85, "Formant Follow": 1.0
+        }},
+        {"name": "Hybrid Reverb", "params": {
+          "Dry/Wet": 0.22, "Decay Time": 1.8
+        }}
+      ]
+    },
+    "lo-fi": {
+      "description": "Intimate lo-fi vocal. Slightly crushed, vinyl warmth, short room reverb.",
+      "devices": [
+        {"name": "EQ Eight", "params": {
+          "1 Frequency": 160, "1 Gain": -5.0, "1 Mode": 0,
+          "4 Frequency": 5000, "4 Gain": 2.0
+        }},
+        {"name": "Compressor", "params": {
+          "Threshold": -22.0, "Ratio": 5.0, "Attack": 8.0,
+          "Release": 60.0, "Gain": 3.5
+        }},
+        {"name": "Saturator", "params": {
+          "Drive": 8.0, "Dry/Wet": 0.35
+        }},
+        {"name": "Auto Shift", "params": {
+          "Quantizer Active": 1.0, "Quantizer Root": 5,
+          "Quantizer Internal Scale": 1, "Quantizer Amount": 0.6,
+          "Quantizer Smooth": 0.9, "Formant Follow": 1.0
+        }},
+        {"name": "Reverb", "params": {
+          "Dry/Wet": 0.18, "Decay Time": 1.2, "Predelay": 12
+        }}
+      ]
+    }
+  },
+  "guitar": {
+    "peach-pit": {
+      "description": "Jangly, slightly overdriven acoustic-electric. Chorus shimmer, slapback echo, warm compression.",
+      "devices": [
+        {"name": "EQ Eight", "params": {
+          "1 Frequency": 100, "1 Gain": -3.0, "1 Mode": 0,
+          "3 Frequency": 400, "3 Gain": -1.5,
+          "5 Frequency": 3000, "5 Gain": 1.8,
+          "8 Frequency": 10000, "8 Gain": 2.0
+        }},
+        {"name": "Compressor", "params": {
+          "Threshold": -14.0, "Ratio": 2.5, "Attack": 25.0,
+          "Release": 120.0, "Gain": 1.5
+        }},
+        {"name": "Chorus-Ensemble", "params": {
+          "Amount": 0.28, "Rate": 0.55, "Delay": 8.0
+        }},
+        {"name": "Pedal", "params": {
+          "Drive": 12.0, "Bass": 45.0, "Treble": 55.0,
+          "Type": 0
+        }},
+        {"name": "Echo", "params": {
+          "Dry Wet": 0.18, "Left Time": 0.125, "Right Time": 0.125,
+          "Feedback": 0.25
+        }}
+      ]
+    },
+    "folk-clean": {
+      "description": "Classic folk fingerpicking. Clean, warm, full low-mids. Almost no effects.",
+      "devices": [
+        {"name": "EQ Eight", "params": {
+          "1 Frequency": 80,  "1 Gain": -2.0, "1 Mode": 0,
+          "3 Frequency": 250, "3 Gain": 1.5,
+          "6 Frequency": 8000, "6 Gain": -1.0
+        }},
+        {"name": "Compressor", "params": {
+          "Threshold": -12.0, "Ratio": 2.0, "Attack": 35.0,
+          "Release": 200.0, "Gain": 1.0
+        }},
+        {"name": "Reverb", "params": {
+          "Dry/Wet": 0.12, "Decay Time": 1.5, "Predelay": 8
+        }}
+      ]
+    }
+  },
+  "drums": {
+    "room": {
+      "description": "Natural room compression. Glue compressor on the bus, gentle saturation.",
+      "devices": [
+        {"name": "Glue Compressor", "params": {
+          "Threshold": -12.0, "Ratio": 3.0, "Attack": 3,
+          "Release": 0, "Makeup": 2.0, "Dry/Wet": 0.8
+        }},
+        {"name": "Saturator", "params": {
+          "Drive": 3.0, "Dry/Wet": 0.2
+        }},
+        {"name": "EQ Eight", "params": {
+          "1 Frequency": 60, "1 Gain": 1.5,
+          "4 Frequency": 400, "4 Gain": -1.0,
+          "6 Frequency": 6000, "6 Gain": 1.0
+        }}
+      ]
+    },
+    "lo-fi": {
+      "description": "Crushed lo-fi drums. Redux for bit reduction, heavy saturation, vinyl crunch.",
+      "devices": [
+        {"name": "Glue Compressor", "params": {
+          "Threshold": -18.0, "Ratio": 6.0, "Attack": 1,
+          "Release": 0, "Makeup": 4.0, "Dry/Wet": 1.0
+        }},
+        {"name": "Saturator", "params": {
+          "Drive": 18.0, "Dry/Wet": 0.55
+        }},
+        {"name": "Redux", "params": {
+          "Bit Depth": 14, "Sample Rate Mode": 0, "Dry/Wet": 0.4
+        }},
+        {"name": "Vinyl Distortion", "params": {
+          "Tracing Model Drive": 4.0, "Crackle": 2.0, "Dry/Wet": 0.3
+        }}
+      ]
+    }
+  },
+  "bass": {
+    "warm": {
+      "description": "Warm round bass. High-pass, gentle compression, slight saturation.",
+      "devices": [
+        {"name": "EQ Eight", "params": {
+          "1 Frequency": 40, "1 Gain": -6.0, "1 Mode": 0,
+          "3 Frequency": 200, "3 Gain": 2.0,
+          "6 Frequency": 2000, "6 Gain": -2.0
+        }},
+        {"name": "Compressor", "params": {
+          "Threshold": -16.0, "Ratio": 4.0, "Attack": 6.0,
+          "Release": 50.0, "Gain": 2.0
+        }},
+        {"name": "Saturator", "params": {
+          "Drive": 5.0, "Dry/Wet": 0.25
+        }}
+      ]
+    }
+  }
+}

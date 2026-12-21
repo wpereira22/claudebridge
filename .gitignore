@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+
+# Local state written by the bridge or the CLI
+remote-script/ClaudeBridge/config.json
+remote-script/ClaudeBridge/midi_mappings.json
+remote-script/ClaudeBridge/tones/
+remote-script/ClaudeBridge/templates/*.adg
+cli/knowledge/research/
+
+# Backups, editor and OS files
+*.bak*
+*.pre-*
+.DS_Store
+.claude/
+*.log
