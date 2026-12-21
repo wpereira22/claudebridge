@@ -45,8 +45,8 @@ except ImportError:
     import bridge_config
 
 PORT = 8766
-# Bind address comes from config.json ("bind_host"). The default, "0.0.0.0",
-# listens on every network interface. There is no authentication.
+# Bind address comes from config.json ("bind_host"). The default, "127.0.0.1",
+# accepts connections from this machine only. There is no authentication.
 BIND_HOST = bridge_config.get("bind_host")
 MAPPINGS_FILE = os.path.join(os.path.dirname(__file__), "midi_mappings.json")
 

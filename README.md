@@ -74,7 +74,7 @@ Live reads the script only at startup. After any change to the code or to `confi
 
 | Key | Default when absent | Meaning |
 | --- | --- | --- |
-| `bind_host` | `0.0.0.0` | Address the server binds to. See Safety. |
+| `bind_host` | `127.0.0.1` | Address the server binds to. See Safety. |
 | `sample_dirs` | `~/Music/Ableton/User Library/Samples`, `~/Music/Ableton/Factory Packs`, `~/Music`, `~/Documents`, `~/Desktop` | Folders walked once at startup to index audio file names for `/browse_samples`. |
 | `data_dir` | `~/.claudebridge` | Where `/installed_plugins` writes `ableton-plugins.md`. |
 | `freesound_download_dir` | `~/Music/Samples/Claude Downloads` | Where Freesound previews are saved. |
@@ -336,7 +336,7 @@ The skill tells the agent to call `/snapshot` first. An agent with shell access 
 
 ## Safety
 
-- **Bind address.** Without a config file the server binds to `0.0.0.0`, which is every network interface: any device that can reach the machine on that port can control Live. `config.example.json` sets `bind_host` to `127.0.0.1`, which limits it to the same machine. Use that unless you have a reason not to.
+- **Bind address.** By default the server binds to `127.0.0.1`, so only the same machine can reach it. Setting `bind_host` to `0.0.0.0` in `config.json` opens it to every network interface: any device that can reach the machine on that port can then control Live, with no authentication. Do that only on a network you trust.
 - **Port.** The first free port from 8766 to 8775, chosen when Live loads the script.
 - **No authentication, no TLS, no method checks.** Any local process can call it. A web page open in your browser can also send requests to a localhost port, and this server does not check where a request came from.
 - **It touches files, not only Live.** `/load_audio_clip` and `/load_sample` load any path given. `/browse_samples?root=` lists audio file names under any folder. `/save_tone`, `/delete_tone` and `/save_layout` build a file name from the `name` you send without sanitising it. `/installed_plugins` and `/download_freesound` write files. At startup the script walks the `sample_dirs` folders and keeps the audio file names in memory.

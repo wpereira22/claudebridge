@@ -14,9 +14,9 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.environ.get("CLAUDEBRIDGE_CONFIG", os.path.join(_HERE, "config.json"))
 
 DEFAULTS = {
-    # Address the HTTP server binds to. "0.0.0.0" listens on every network
-    # interface; set "127.0.0.1" to accept connections from this machine only.
-    "bind_host": "0.0.0.0",
+    # Address the HTTP server binds to. "127.0.0.1" accepts connections from
+    # this machine only; set "0.0.0.0" to listen on every network interface.
+    "bind_host": "127.0.0.1",
     # Folders walked once at startup to index audio file names for /browse_samples.
     "sample_dirs": [
         "~/Music/Ableton/User Library/Samples",
