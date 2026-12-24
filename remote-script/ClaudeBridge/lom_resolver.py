@@ -4,6 +4,9 @@ _INDEX_RE = re.compile(r'^(\w+)\[(\d+)\]$')
 
 def _parse_segment(seg):
     """Return (attr, index) where index is int or None."""
+    # Live's own properties never start with an underscore; Python internals do.
+    if seg.startswith("_"):
+        raise ValueError(f"not a Live property: {seg}")
     m = _INDEX_RE.match(seg)
     if m:
         return m.group(1), int(m.group(2))
@@ -98,9 +101,9 @@ def schema(obj):
 
     if type_name == "Song":
         safe = _SAFE_SONG_PROPS
-    elif type_name in ("AudioTrack", "MidiTrack", "GroupTrack", "ReturnTrack"):
+    elif type_name in ("Track", "AudioTrack", "MidiTrack", "GroupTrack", "ReturnTrack"):
         safe = _SAFE_TRACK_PROPS
-    elif type_name in ("AudioClip", "MidiClip"):
+    elif type_name in ("Clip", "AudioClip", "MidiClip"):
         safe = _SAFE_CLIP_PROPS
     else:
         safe = _SAFE_DEVICE_PROPS

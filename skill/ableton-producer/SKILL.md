@@ -9,13 +9,14 @@ description: Control Ableton Live 12 as a producer via ClaudeBridge HTTP API. Us
 - HTTP API running inside Ableton as a Remote Script
 - Location: `~/Music/Ableton/User Library/Remote Scripts/ClaudeBridge/`
 - Port: first free port from 8766 to 8775, chosen at startup
-- No authentication. Treat every POST as a change to the user's live session
+- On its own machine it needs no key. If a request answers 401, this copy has a shared key: use the `cb` command, which reads the key itself, and never print the key or put it in a file, a message or a commit
+- Treat every POST as a change to the user's live session
 - **Requires full Ableton restart to reload after any code changes**
 - Repo scripts: `scripts/restart_ableton.sh` (restart + wait for bridge; force kills Live if it will not quit, so save first), `tests/test_bridge.sh` (integration tests; they change the open set)
 
 ### Find active port
 ```bash
-for port in $(seq 8766 8776); do
+for port in $(seq 8766 8775); do
   result=$(curl -s --max-time 1 http://127.0.0.1:$port/status 2>/dev/null)
   if [ ! -z "$result" ]; then echo "PORT=$port: $result"; break; fi
 done
@@ -194,7 +195,7 @@ curl -X POST $BASE/clear_push_bindings
 
 # ── Arm / Disarm ──────────────────────────────────────────────────────────────
 # Arms one or multiple tracks, disables exclusive arm, sets monitoring
-# monitoring: 0=Off, 1=Auto, 2=In
+# monitoring: 0=In, 1=Auto, 2=Off
 curl -X POST $BASE/arm_track -d '{"index": N, "arm": true, "monitoring": 1}'           # single track
 curl -X POST $BASE/arm_track -d '{"indices": [0,1], "arm": true, "monitoring": 1}'     # multiple tracks at once
 # Returns: {results: [{index, name, can_be_armed, arm, monitoring}]}
@@ -225,8 +226,8 @@ curl -X POST $BASE/load_rack_template -d '{"track": N, "template": "vocal|guitar
 # Loads pre-made .adg rack with named macros — appears on Push 8 top encoders
 curl "$BASE/get_macros?track=N&device=N"
 # Returns: {macros: [{index, name, value, min, max}], track, device}
-curl -X POST $BASE/set_macro -d '{"track": N, "device": N, "macro": 0, "value": 0.5}'
-# Sets a macro value (0-7) on a rack device
+curl -X POST $BASE/set_macro -d '{"track": N, "device": N, "macro": 0, "value": 64}'
+# macro is the index from get_macros; value must be between that macro's min and max
 curl -X POST $BASE/select_device -d '{"track": N, "device": N}'
 # Selects device so Push Device view shows it with macro encoders
 
@@ -346,7 +347,7 @@ F=65, G=67, A=69, Bb=70, C=72, D=74, E=76
 - **Arming tracks:** requires hardware inputs enabled in Ableton → Preferences → Audio → Input Config. If arm stays false after `arm_track`, use `debug_arm` to diagnose — check `available_inputs` list.
 - No built-in autotune — Auto Shift IS the autotune, must set Internal Scale explicitly or it stays chromatic
 - Echo param is `Dry Wet` not `Dry/Wet`
-- `move_device` doesn't work in LOM — delete and reload in correct order instead
+- `move_device` was fixed but not yet tried in Live. If it fails, delete the devices and reload them in the right order
 - Ableton factory samples are not raw files on disk — use `/browse_library` not `/browse_samples` for built-ins
 - `ClipSlot.create_audio_clip(path)` is the Live 12 API — `load_sample` no longer exists on ClipSlot
 - Conductor action names must match route names exactly (e.g. `set_track`, `set_device_param`, `set_tempo`)

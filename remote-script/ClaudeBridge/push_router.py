@@ -118,6 +118,7 @@ def unbind_encoder(enc_idx):
     enc_idx = int(enc_idx)
     _send_osc("/unbind", enc_idx)
     _bindings.pop(enc_idx, None)
+    _write_bindings_file()
     return {"ok": True, "unbound": enc_idx}
 
 

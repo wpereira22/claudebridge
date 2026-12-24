@@ -51,7 +51,7 @@
 <text x="1030.0" y="527" fill="#f2f2f2" font-size="16" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-weight="bold">Live Object Model</text>
 <text x="1030.0" y="549" fill="#9aa3ad" font-size="13" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif">song, tracks, clips, devices, parameters, browser</text>
 <text x="1030.0" y="568" fill="#9aa3ad" font-size="13" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif">82 named routes, one of them a generic /lom path proxy</text>
-<text x="820" y="622" fill="#9aa3ad" font-size="13" font-family="Helvetica Neue, Arial, sans-serif">No authentication. Keep it on a machine and network you trust.</text>
+<text x="820" y="622" fill="#9aa3ad" font-size="13" font-family="Helvetica Neue, Arial, sans-serif">Local by default. Anything wider needs a shared key.</text>
 <text x="40" y="680" fill="#9aa3ad" font-size="13" font-family="Helvetica Neue, Arial, sans-serif">Illustrative example, not a recording. Response shapes follow the code; track names and values are made up.</text>
 <text x="40" y="700" fill="#6b7480" font-size="12" font-family="Helvetica Neue, Arial, sans-serif">Not affiliated with or endorsed by Ableton or Anthropic.</text>
 </svg>

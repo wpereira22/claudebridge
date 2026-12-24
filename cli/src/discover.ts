@@ -1,35 +1,44 @@
-import * as fs from "node:fs";
-import * as http from "node:http";
+import { HOST, loadKey, Reply, send } from "./client.js";
 
-const PORT_CACHE = "/tmp/ableton_port";
-const PORT_RANGE = Array.from({ length: 11 }, (_, i) => 8766 + i);
+const PORTS = Array.from({ length: 10 }, (_, i) => 8766 + i);
 
-async function probe(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const req = http.get(
-      { hostname: "localhost", port, path: "/status", timeout: 2000 },
-      (res) => { resolve(res.statusCode === 200); res.resume(); }
-    );
-    req.on("error", () => resolve(false));
-    req.on("timeout", () => { req.destroy(); resolve(false); });
-  });
+export interface Bridge {
+  port: number;
+  key: string | null;
 }
 
-export async function discoverPort(): Promise<number> {
-  // Try cached port first
-  try {
-    const cached = parseInt(fs.readFileSync(PORT_CACHE, "utf8").trim(), 10);
-    if (await probe(cached)) return cached;
-  } catch (e: any) {
-    // Cache miss or corrupted, will scan below
+/** Look at one port without sending the key: something else may be listening there. */
+async function probe(port: number): Promise<"open" | "locked" | "refused" | null> {
+  let reply: Reply;
+  try { reply = await send(port, "/status", { timeout: 6000 }); }
+  catch { return null; }
+  const { status, headers, body } = reply;
+  if (status === 401 && /realm="ClaudeBridge"/.test(headers["www-authenticate"] ?? "")) return "locked";
+  if (status === 403 && /bridge/.test(body?.error ?? "")) return "refused";
+  if (status === 200 && body && ("track_count" in body || body.error === "timeout")) return "open";
+  return null;
+}
+
+/** Find the bridge, and make sure we hold the right key if it wants one. */
+export async function findBridge(): Promise<Bridge> {
+  const found = await Promise.all(PORTS.map(probe));
+  const i = found.findIndex((state) => state !== null);
+  if (i === -1) {
+    throw new Error(`ClaudeBridge not found on ${HOST}, ports ${PORTS[0]} to ${PORTS[PORTS.length - 1]}. `
+      + "Is Live running there with ClaudeBridge chosen as a Control Surface?");
+  }
+  const port = PORTS[i];
+  if (found[i] === "open") return { port, key: null };
+  if (found[i] === "refused") {
+    throw new Error(`ClaudeBridge on ${HOST}:${port} has no key, so it only answers to its own machine.`);
   }
 
-  // Scan range
-  for (const port of PORT_RANGE) {
-    if (await probe(port)) {
-      fs.writeFileSync(PORT_CACHE, String(port));
-      return port;
-    }
+  const key = loadKey();
+  if (!key) {
+    throw new Error(`ClaudeBridge on ${HOST}:${port} needs a key. `
+      + "Put it in ~/.claudebridge/key or in CLAUDEBRIDGE_KEY.");
   }
-  throw new Error("ClaudeBridge not found. Is Ableton Live running?");
+  const check = await send(port, "/status", { key });
+  if (check.status === 401) throw new Error(`ClaudeBridge on ${HOST}:${port} did not accept the key.`);
+  return { port, key };
 }

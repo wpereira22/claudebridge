@@ -5,7 +5,9 @@ import os
 import time
 import traceback
 import queue
-from http.server import HTTPServer, BaseHTTPRequestHandler
+import socket
+import socketserver
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from _Framework.ControlSurface import ControlSurface
 
@@ -44,35 +46,97 @@ try:
 except ImportError:
     import bridge_config
 
-PORT = 8766
+try:
+    from ClaudeBridge import access
+except ImportError:
+    import access
+
+PORTS = range(8766, 8776)
 # Bind address comes from config.json ("bind_host"). The default, "127.0.0.1",
-# accepts connections from this machine only. There is no authentication.
+# accepts connections from this machine only. Anything else needs a shared key;
+# access.py holds the rules.
 BIND_HOST = bridge_config.get("bind_host")
+KEY_FILE = bridge_config.get("key_file")
+
+REPLY_TIMEOUT = 5.0            # seconds a caller waits for Live's main thread
+SOCKET_TIMEOUT = 10            # seconds a silent connection is kept open
+MAX_BODY = 10 * 1024 * 1024    # bytes
+
+# These routes only touch files or the network, never Live. They run on the
+# request's own thread, so a slow download does not freeze Live's window.
+OFF_MAIN_THREAD = {"search_freesound", "download_freesound",
+                   "browse_samples", "browse_ni_presets"}
 MAPPINGS_FILE = os.path.join(os.path.dirname(__file__), "midi_mappings.json")
 
-def find_free_port(start=8766):
-    import socket
-    for port in range(start, start + 10):
-        try:
-            s = socket.socket()
-            s.bind((BIND_HOST, port))
-            s.close()
-            return port
-        except OSError:
-            continue
-    return start
+def port_in_use(port):
+    """True if something already answers on this port of this machine."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+class BridgeServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def server_bind(self):
+        # HTTPServer looks up the machine's own name here, which can stall
+        # Live's startup for seconds. The name is not used for anything.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+class Job:
+    """One request waiting for Live's main thread."""
+
+    def __init__(self, fn):
+        self._fn = fn
+        self._lock = threading.Lock()
+        self._state = "waiting"
+        self._done = threading.Event()
+        self._result = None
+
+    def __call__(self):
+        with self._lock:
+            if self._state == "abandoned":
+                return
+            self._state = "started"
+        self._result = answer(self._fn)
+        self._done.set()
+
+    def wait(self, timeout):
+        if self._done.wait(timeout):
+            return self._result
+        with self._lock:
+            if self._state == "waiting":
+                # Nobody is listening any more, so it must not run later.
+                self._state = "abandoned"
+                return {"error": "timeout", "detail": "Live was busy, nothing was changed. "
+                                                      "Is a dialog open in Live?"}
+        return {"error": "timeout", "detail": "Live is still working on it and may finish"}
+
+
+def answer(fn):
+    """Run fn and turn anything it raises into an error reply."""
+    try:
+        return fn()
+    except KeyError as e:
+        return {"error": f"missing or unknown field: {e}", "trace": traceback.format_exc()}
+    except Exception as e:
+        return {"error": str(e), "trace": traceback.format_exc()}
+
 
 class ClaudeBridge(ControlSurface):
     def __init__(self, c_instance):
         super().__init__(c_instance)
         self._request_queue = queue.Queue()
-        self._port = find_free_port()
+        self._port = None
         self._server = None
         self._thread = None
         self._midi_mappings = self._load_mappings()
         self._midi_log = []  # debug: store last 20 received MIDI messages
         self._sysex_log = []  # debug: store last 20 received SysEx messages (raw bytes)
         self._build_map_count = 0
+        self._later = []  # (time, function) pairs, run from update_display
 
         # ── New state: Tone Memory ──────────────────────────────────────────
         self._tones_dir = os.path.join(os.path.dirname(__file__), "tones")
@@ -98,8 +162,6 @@ class ClaudeBridge(ControlSurface):
         )
         self._sample_scan_thread.start()
 
-        self.log_message("[ClaudeBridge] started on port " + str(self._port))
-
     # ── Persistence ──────────────────────────────────────────────────────────
 
     def _load_mappings(self):
@@ -124,11 +186,15 @@ class ClaudeBridge(ControlSurface):
         self._build_map_count += 1
         self.log_message(f"[ClaudeBridge] build_midi_map called #{self._build_map_count}, {len(self._midi_mappings)} mappings")
         for m in self._midi_mappings:
-            if m.get("action") != "param":
-                continue
-            ch = m["channel"] - 1
-            cc = m["cc"]
             try:
+                ch = int(m.get("channel", 1)) - 1
+                cc = int(m["cc"])
+                if m.get("action") != "param":
+                    # Live only hands a CC to receive_midi if we ask for it here.
+                    Live.MidiMap.forward_midi_cc(
+                        self._c_instance.handle(), midi_map_handle, ch, cc
+                    )
+                    continue
                 track = self.song().tracks[m["track"]]
                 device = track.devices[m["device"]]
                 param = self._find_param(device, m["param"])
@@ -272,45 +338,112 @@ class ClaudeBridge(ControlSurface):
     # ── HTTP Server ──────────────────────────────────────────────────────────
 
     def _start_server(self):
+        problem = bridge_config.read_file()[1]
+        if problem:
+            self.log_message(f"[ClaudeBridge] {problem}")
+        try:
+            key = access.load_key(KEY_FILE)
+            access.check_bind(BIND_HOST, key)
+        except access.AccessError as e:
+            self._not_started(str(e))
+            return
+
+        reason = "every port from 8766 to 8775 is taken"
+        for port in PORTS:
+            if port_in_use(port):
+                continue
+            try:
+                self._server = BridgeServer((BIND_HOST, port), self._make_handler(key))
+            except OSError as e:
+                reason = f"could not listen on {BIND_HOST}:{port} ({e})"
+                continue
+            self._port = port
+            break
+        else:
+            self._not_started(reason)
+            return
+
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread.start()
+        self.log_message(f"[ClaudeBridge] listening on {BIND_HOST}:{self._port}, "
+                         + ("key required" if key else "this machine only, no key"))
+
+    def _not_started(self, reason):
+        self.log_message(f"[ClaudeBridge] NOT STARTED: {reason}")
+        try:
+            self.show_message(f"ClaudeBridge not started: {reason}")
+        except Exception:
+            pass
+
+    def _make_handler(self, key):
         bridge = self
 
         class Handler(BaseHTTPRequestHandler):
+            timeout = SOCKET_TIMEOUT
+            server_version = "ClaudeBridge"
+            sys_version = ""
+
             def log_message(self, format, *args):
                 pass
 
             def do_GET(self):
-                self._process(self.path, None)
+                if self._allowed(0):
+                    self._reply(200, bridge._run(self.path, {}))
 
             def do_POST(self):
-                length = int(self.headers.get("Content-Length", 0))
-                body = json.loads(self.rfile.read(length)) if length else {}
-                self._process(self.path, body)
+                try:
+                    length = int(self.headers.get("Content-Length", 0))
+                except ValueError:
+                    length = -1
+                if not self._allowed(length):
+                    return
+                if not 0 <= length <= MAX_BODY:
+                    return self._reply(413, {"error": "bad or too large Content-Length"})
+                try:
+                    body = json.loads(self.rfile.read(length)) if length else {}
+                except ValueError as e:
+                    return self._reply(400, {"error": f"the body is not valid JSON: {e}"})
+                if not isinstance(body, dict):
+                    return self._reply(400, {"error": "the body must be a JSON object"})
+                self._reply(200, bridge._run(self.path, body))
 
-            def _process(self, path, body):
-                result_event = threading.Event()
-                result_box = [None]
+            def _allowed(self, length):
+                """Check the caller before anything it sent is used."""
+                refusal = access.refuse(self.headers, key)
+                if refusal is None:
+                    return True
+                if length > 0:  # empty the socket, or the reply may be lost
+                    self.rfile.read(min(length, 65536))
+                status, message = refusal
+                self._reply(status, {"error": message})
+                return False
 
-                def task():
-                    try:
-                        result_box[0] = bridge._handle(path, body)
-                    except Exception as e:
-                        result_box[0] = {"error": str(e), "trace": traceback.format_exc()}
-                    finally:
-                        result_event.set()
-
-                bridge._request_queue.put(task)
-                result_event.wait(timeout=5.0)
-
-                payload = json.dumps(result_box[0] or {"error": "timeout"}).encode()
-                self.send_response(200)
+            def _reply(self, status, data):
+                try:
+                    payload = json.dumps(data).encode()
+                except (TypeError, ValueError) as e:
+                    payload = json.dumps({"error": f"cannot write the answer as JSON: {e}"}).encode()
+                self.send_response(status)
+                if status == 401:
+                    self.send_header("WWW-Authenticate", f'Bearer realm="{access.REALM}"')
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)
 
-        self._server = HTTPServer((BIND_HOST, self._port), Handler)
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
-        self._thread.start()
+        return Handler
+
+    def _run(self, path, body):
+        """Answer one request. Called on the request's own thread."""
+        route = urlparse(path).path.strip("/").split("/")[0]
+        if route in OFF_MAIN_THREAD:
+            return answer(lambda: self._handle_off_main(route, path, body))
+        job = Job(lambda: self._handle(path, body))
+        self._request_queue.put(job)
+        return job.wait(REPLY_TIMEOUT)
+
+    def _run_later(self, seconds, fn):
+        self._later.append((time.monotonic() + seconds, fn))
 
     def update_display(self):
         try:
@@ -320,6 +453,88 @@ class ClaudeBridge(ControlSurface):
         except queue.Empty:
             pass
 
+        now = time.monotonic()
+        due = [fn for when, fn in self._later if when <= now]
+        self._later = [(when, fn) for when, fn in self._later if when > now]
+        for fn in due:
+            result = answer(fn)
+            if isinstance(result, dict) and "error" in result:
+                self.log_message(f"[ClaudeBridge] {result['error']}")
+
+    def _handle_off_main(self, route, path, body):
+        """Routes that never touch Live. Safe on any thread."""
+        qs = parse_qs(urlparse(path).query)
+
+        if route == "browse_samples":
+            q = qs.get("q", [""])[0].lower()
+            bpm = qs.get("bpm", [""])[0]
+            root = qs.get("root", [""])[0]
+
+            if root:
+                # Ad-hoc scan of provided folder
+                results = self._scan_samples_folder(root)
+            else:
+                with self._sample_cache_lock:
+                    results = list(self._sample_cache.get("default", []))
+                    scan_complete = self._sample_cache.get("scan_complete", False)
+
+            # Filter by query
+            if q:
+                results = [
+                    s for s in results
+                    if q in s["name"].lower() or q in s["folder"].lower()
+                ]
+            # Filter by bpm substring in filename
+            if bpm:
+                results = [s for s in results if bpm in s["name"]]
+
+            results = results[:200]
+
+            with self._sample_cache_lock:
+                sc = self._sample_cache.get("scan_complete", False) if not root else True
+
+            return {"samples": results, "count": len(results), "scan_complete": sc}
+
+        # ── Freesound Sample Search ───────────────────────────────────────────
+        # GET /search_freesound?q=indie+drums&duration_max=8&tag=loop
+
+        elif route == "search_freesound":
+            query = qs.get("q", [""])[0]
+            if not query:
+                return {"error": "q parameter required: /search_freesound?q=indie+drums"}
+            duration_min = float(qs["duration_min"][0]) if "duration_min" in qs else None
+            duration_max = float(qs["duration_max"][0]) if "duration_max" in qs else None
+            tag = qs.get("tag", [None])[0]
+            try:
+                results = freesound_client.search(query, duration_min=duration_min,
+                                                  duration_max=duration_max, tag=tag)
+                return {"results": results, "count": len(results), "query": query}
+            except FileNotFoundError as e:
+                return {"error": str(e)}
+            except Exception as e:
+                return {"error": f"Freesound search failed: {e}"}
+
+        # ── Freesound Sample Download ──────────────────────────────────────────
+        # POST {sound_id: N, filename: "indie-kick-1"}
+
+        elif route == "download_freesound":
+            sound_id = int(body["sound_id"])
+            filename = body.get("filename", f"freesound-{sound_id}")
+            try:
+                path = freesound_client.download(sound_id, filename)
+                return {"ok": True, "path": path, "filename": os.path.basename(path)}
+            except FileNotFoundError as e:
+                return {"error": str(e)}
+            except Exception as e:
+                return {"error": f"Download failed: {e}"}
+
+        elif route == "browse_ni_presets":
+            # GET /browse_ni_presets?plugin=Massive&q=bass
+            plugin_name = qs.get("plugin", ["Massive"])[0]
+            query = qs.get("q", [None])[0]
+            results = plugin_scanner.scan_ni_presets(plugin_name, query=query)
+            return {"plugin": plugin_name, "query": query, "presets": results, "count": len(results)}
+
     def _handle(self, path, body):
         song = self.song()
 
@@ -328,6 +543,9 @@ class ClaudeBridge(ControlSurface):
         parts = parsed_path.path.strip("/").split("/")
         route = parts[0] if parts else ""
 
+        if route in OFF_MAIN_THREAD:  # reached from the conductor
+            return self._handle_off_main(route, path, body)
+
         # ── MIDI Mapping ─────────────────────────────────────────────────────
 
         if route == "midi_map":
@@ -335,19 +553,20 @@ class ClaudeBridge(ControlSurface):
             channel = int(body.get("channel", 1))
             self._midi_mappings = [
                 m for m in self._midi_mappings
-                if not (m["cc"] == cc and m["channel"] == channel)
+                if not (int(m["cc"]) == cc and int(m.get("channel", 1)) == channel)
             ]
-            self._midi_mappings.append(body)
+            mapping = dict(body, cc=cc, channel=channel)
+            self._midi_mappings.append(mapping)
             self._save_mappings()
             self.request_rebuild_midi_map()
-            return {"ok": True, "mapping": body}
+            return {"ok": True, "mapping": mapping}
 
         elif route == "midi_unmap":
             cc = int(body["cc"])
             channel = int(body.get("channel", 1))
             self._midi_mappings = [
                 m for m in self._midi_mappings
-                if not (m["cc"] == cc and m["channel"] == channel)
+                if not (int(m["cc"]) == cc and int(m.get("channel", 1)) == channel)
             ]
             self._save_mappings()
             self.request_rebuild_midi_map()
@@ -396,8 +615,7 @@ class ClaudeBridge(ControlSurface):
         elif route == "move_device":
             track = song.tracks[int(body["track"])]
             device = track.devices[int(body["from"])]
-            track.move_device(device, int(body["to"]))
-            return {"ok": True}
+            return {"ok": True, "position": song.move_device(device, track, int(body["to"]))}
 
         elif route == "status":
             return {
@@ -585,7 +803,6 @@ class ClaudeBridge(ControlSurface):
             song.view.selected_track = track
             device_names = body.get("devices", [])
             browser = Live.Application.get_application().browser
-            app = Live.Application.get_application()
 
             def make_loader(names):
                 def load_next():
@@ -596,13 +813,15 @@ class ClaudeBridge(ControlSurface):
                     if item:
                         song.view.selected_track = song.tracks[track_idx]
                         browser.load_item(item)
+                    else:
+                        self.log_message(f"[ClaudeBridge] load_chain: '{name}' not found")
                     remaining = names[1:]
                     if remaining:
-                        app.schedule_message(600, make_loader(remaining))
+                        self._run_later(0.6, make_loader(remaining))
                 return load_next
 
             if device_names:
-                app.schedule_message(0, make_loader(device_names))
+                self._run_later(0, make_loader(device_names))
             return {"ok": True, "track": track_idx, "queued": device_names}
 
         elif route == "set_track":
@@ -810,14 +1029,14 @@ class ClaudeBridge(ControlSurface):
                             params[p.name] = p.value
                     if params:
                         tone[key] = params
-            tone_path = os.path.join(self._tones_dir, name + ".json")
+            tone_path = os.path.join(self._tones_dir, access.safe_name(name) + ".json")
             with open(tone_path, "w") as f:
                 json.dump(tone, f, indent=2)
             return {"ok": True, "name": name, "devices_snapshotted": len(tone)}
 
         elif route == "load_tone":
             name = body.get("name", "")
-            tone_path = os.path.join(self._tones_dir, name + ".json")
+            tone_path = os.path.join(self._tones_dir, access.safe_name(name) + ".json")
             if not os.path.exists(tone_path):
                 return {"error": f"Tone '{name}' not found"}
             with open(tone_path, "r") as f:
@@ -851,44 +1070,13 @@ class ClaudeBridge(ControlSurface):
 
         elif route == "delete_tone":
             name = body.get("name", "")
-            tone_path = os.path.join(self._tones_dir, name + ".json")
+            tone_path = os.path.join(self._tones_dir, access.safe_name(name) + ".json")
             if not os.path.exists(tone_path):
                 return {"error": f"Tone '{name}' not found"}
             os.remove(tone_path)
             return {"ok": True, "deleted": name}
 
         # ── Sample Scout ──────────────────────────────────────────────────────
-
-        elif route == "browse_samples":
-            qs = parse_qs(parsed_path.query)
-            q = qs.get("q", [""])[0].lower()
-            bpm = qs.get("bpm", [""])[0]
-            root = qs.get("root", [""])[0]
-
-            if root:
-                # Ad-hoc scan of provided folder
-                results = self._scan_samples_folder(root)
-            else:
-                with self._sample_cache_lock:
-                    results = list(self._sample_cache.get("default", []))
-                    scan_complete = self._sample_cache.get("scan_complete", False)
-
-            # Filter by query
-            if q:
-                results = [
-                    s for s in results
-                    if q in s["name"].lower() or q in s["folder"].lower()
-                ]
-            # Filter by bpm substring in filename
-            if bpm:
-                results = [s for s in results if bpm in s["name"]]
-
-            results = results[:200]
-
-            with self._sample_cache_lock:
-                sc = self._sample_cache.get("scan_complete", False) if not root else True
-
-            return {"samples": results, "count": len(results), "scan_complete": sc}
 
         elif route == "load_audio_clip":
             track_idx = int(body["track"])
@@ -1214,40 +1402,6 @@ class ClaudeBridge(ControlSurface):
                 results.append(entry)
             return {"results": results}
 
-        # ── Freesound Sample Search ───────────────────────────────────────────
-        # GET /search_freesound?q=indie+drums&duration_max=8&tag=loop
-
-        elif route == "search_freesound":
-            qs = parse_qs(parsed_path.query)
-            query = qs.get("q", [""])[0]
-            if not query:
-                return {"error": "q parameter required: /search_freesound?q=indie+drums"}
-            duration_min = float(qs["duration_min"][0]) if "duration_min" in qs else None
-            duration_max = float(qs["duration_max"][0]) if "duration_max" in qs else None
-            tag = qs.get("tag", [None])[0]
-            try:
-                results = freesound_client.search(query, duration_min=duration_min,
-                                                  duration_max=duration_max, tag=tag)
-                return {"results": results, "count": len(results), "query": query}
-            except FileNotFoundError as e:
-                return {"error": str(e)}
-            except Exception as e:
-                return {"error": f"Freesound search failed: {e}"}
-
-        # ── Freesound Sample Download ──────────────────────────────────────────
-        # POST {sound_id: N, filename: "indie-kick-1"}
-
-        elif route == "download_freesound":
-            sound_id = int(body["sound_id"])
-            filename = body.get("filename", f"freesound-{sound_id}")
-            try:
-                path = freesound_client.download(sound_id, filename)
-                return {"ok": True, "path": path, "filename": os.path.basename(path)}
-            except FileNotFoundError as e:
-                return {"error": str(e)}
-            except Exception as e:
-                return {"error": f"Download failed: {e}"}
-
         # ── Rack Templates ────────────────────────────────────────────────────
 
         elif route == "list_rack_templates":
@@ -1265,8 +1419,8 @@ class ClaudeBridge(ControlSurface):
         elif route == "get_macros":
             # GET /get_macros?track=N&device=N
             qs = parse_qs(parsed_path.query)
-            track_idx = int(qs.get("track", [body.get("track", 0)])[0])
-            device_idx = int(qs.get("device", [body.get("device", 0)])[0])
+            track_idx = int(qs.get("track", [0])[0])
+            device_idx = int(qs.get("device", [0])[0])
             return rack_builder.get_macro_info(song, track_idx, device_idx)
 
         elif route == "set_macro":
@@ -1294,14 +1448,6 @@ class ClaudeBridge(ControlSurface):
             plugins = plugin_scanner.scan_browser_plugins(browser)
             saved_to = plugin_scanner.save_plugin_inventory(plugins)
             return {"plugins": plugins, "count": len(plugins), "saved_to": saved_to}
-
-        elif route == "browse_ni_presets":
-            # GET /browse_ni_presets?plugin=Massive&q=bass
-            qs = parse_qs(parsed_path.query)
-            plugin_name = qs.get("plugin", ["Massive"])[0]
-            query = qs.get("q", [None])[0]
-            results = plugin_scanner.scan_ni_presets(plugin_name, query=query)
-            return {"plugin": plugin_name, "query": query, "presets": results, "count": len(results)}
 
         # ── Session Layouts ───────────────────────────────────────────────────
 
@@ -1355,13 +1501,13 @@ class ClaudeBridge(ControlSurface):
             else:
                 return {"error": f"Synth '{synth_name}' not found in browser"}
 
-            # Arm with monitoring off (keyboard routes its own MIDI)
+            # Arm it and monitor the input, so the keyboard is heard straight away
             try:
                 song.exclusive_arm = False
             except Exception:
                 pass
             midi_track.arm = True
-            midi_track.current_monitoring_state = 0  # 0=Off
+            midi_track.current_monitoring_state = 0  # 0=In, 1=Auto, 2=Off
 
             result = {
                 "ok": True,
@@ -1517,6 +1663,8 @@ class ClaudeBridge(ControlSurface):
         for base in scan_dirs:
             if os.path.isdir(base):
                 results.extend(self._scan_samples_folder(base))
+        # One folder can sit inside another, so list each file once.
+        results = list({r["path"]: r for r in results}.values())
 
         with self._sample_cache_lock:
             self._sample_cache["default"] = results

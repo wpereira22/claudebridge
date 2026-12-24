@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { discoverPort } from "./discover.js";
-import { get, post } from "./client.js";
+import { Bridge, findBridge } from "./discover.js";
+import { send } from "./client.js";
 import { listResearch, loadResearch } from "./knowledge.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -14,64 +14,65 @@ function die(msg: string): never {
   process.exit(1);
 }
 
-async function getPort(): Promise<number> {
-  try { return await discoverPort(); }
-  catch (e: any) { die(e.message); }
+let bridge: Bridge | undefined;
+
+/** Call the bridge. With a body it is a POST, without one a GET. */
+async function call(route: string, body?: object): Promise<any> {
+  bridge ??= await findBridge();
+  return (await send(bridge.port, route, { body, key: bridge.key })).body;
 }
 
 function out(data: any): void {
   process.stdout.write(JSON.stringify(data, null, 2) + "\n");
+  // The bridge reports failures inside the reply, so pass them on to the shell.
+  if (data && typeof data === "object" && data.error) process.exitCode = 1;
 }
 
 async function main() {
   switch (cmd) {
 
     case "get": {
-      const port = await getPort();
       const [p] = rest;
       if (!p) die("cb get <path>");
-      let result = await get(port, `/lom?path=${encodeURIComponent(p)}`);
+      let result = await call(`/lom?path=${encodeURIComponent(p)}`);
       if (result && "value" in result) result = result.value;
       out(result);
       break;
     }
 
     case "set": {
-      const port = await getPort();
       const [p, rawValue] = rest;
       if (!p || rawValue === undefined) die("cb set <path> <value>");
       let value: any;
       try { value = JSON.parse(rawValue); } catch { value = rawValue; }
-      out(await post(port, "/lom", { path: p, value }));
+      out(await call("/lom", { path: p, value }));
       break;
     }
 
     case "schema": {
-      const port = await getPort();
       const [p] = rest;
-      out(await get(port, `/lom/schema?path=${encodeURIComponent(p ?? "song")}`));
+      out(await call(`/lom/schema?path=${encodeURIComponent(p ?? "song")}`));
       break;
     }
 
     case "snapshot": {
-      const port = await getPort();
-      out(await get(port, "/snapshot"));
+      out(await call("/snapshot"));
       break;
     }
 
     case "call": {
-      const port = await getPort();
       const [route, rawBody] = rest;
       if (!route) die("cb call <route> [json]");
+      const name = route.replace(/^\/+/, "");
       out(rawBody
-        ? await post(port, `/${route}`, JSON.parse(rawBody))
-        : await get(port, `/${route}`));
+        ? await call(`/${name}`, JSON.parse(rawBody))
+        : await call(`/${name}`));
       break;
     }
 
     // ── research ──────────────────────────────────────────────────────────────
     // Fetches YouTube transcripts for a query and writes to knowledge base.
-    // Claude (in the session) reads these files for production context.
+    // An agent can read these files for production context.
     case "research": {
       const freshIdx = rest.indexOf("--fresh");
       const force = freshIdx !== -1;

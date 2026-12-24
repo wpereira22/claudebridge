@@ -15,8 +15,10 @@ CONFIG_PATH = os.environ.get("CLAUDEBRIDGE_CONFIG", os.path.join(_HERE, "config.
 
 DEFAULTS = {
     # Address the HTTP server binds to. "127.0.0.1" accepts connections from
-    # this machine only; set "0.0.0.0" to listen on every network interface.
+    # this machine only. Any other address needs a shared key: see access.py.
     "bind_host": "127.0.0.1",
+    # File holding the shared key. The CLAUDEBRIDGE_KEY variable wins over it.
+    "key_file": "~/.claudebridge/key",
     # Folders walked once at startup to index audio file names for /browse_samples.
     "sample_dirs": [
         "~/Music/Ableton/User Library/Samples",
@@ -36,17 +38,23 @@ DEFAULTS = {
 }
 
 
+def read_file():
+    """Return (settings, problem). A missing file is not a problem."""
+    try:
+        with open(CONFIG_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {}, None
+    except Exception as e:
+        return {}, f"{CONFIG_PATH} was ignored: {e}"
+    if not isinstance(data, dict):
+        return {}, f"{CONFIG_PATH} was ignored: it must hold a JSON object"
+    return {k: v for k, v in data.items() if k in DEFAULTS}, None
+
+
 def load():
     """Return DEFAULTS overlaid with whatever the config file provides."""
-    cfg = dict(DEFAULTS)
-    try:
-        with open(CONFIG_PATH) as f:
-            data = json.load(f)
-        if isinstance(data, dict):
-            cfg.update({k: v for k, v in data.items() if k in DEFAULTS})
-    except Exception:
-        pass
-    return cfg
+    return {**DEFAULTS, **read_file()[0]}
 
 
 def get(key):

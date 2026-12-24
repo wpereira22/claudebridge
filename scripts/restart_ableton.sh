@@ -36,7 +36,7 @@ sleep 1
 echo "[restart] Launching ${APP}..."
 open -a "${APP}"
 
-echo "[restart] Polling for bridge on ports 8766-8776..."
+echo "[restart] Polling for bridge on ports 8766 to 8775..."
 START=$(date +%s)
 while true; do
     NOW=$(date +%s)
@@ -45,7 +45,7 @@ while true; do
         echo "[restart] ERROR: bridge not found within 120s" >&2
         exit 1
     fi
-    for PORT in $(seq 8766 8776); do
+    for PORT in $(seq 8766 8775); do
         if curl -s --max-time 1 "http://127.0.0.1:${PORT}/status" > /dev/null 2>&1; then
             echo "PORT=${PORT}"
             exit 0

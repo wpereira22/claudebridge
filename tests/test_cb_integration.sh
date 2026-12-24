@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Checks the built cb command against a running Live. It sets the tempo to 93.
 set -e
 PASS=0; FAIL=0
 
@@ -10,10 +11,6 @@ check() {
     echo "FAIL: $desc — expected '$expected' got '$actual'"; FAIL=$((FAIL + 1))
   fi
 }
-
-# Port discovery
-PORT=$(cat /tmp/ableton_port 2>/dev/null || echo "none")
-check "port file exists" "[0-9]" "$PORT"
 
 # Get tempo
 TEMPO=$(cb get tempo)

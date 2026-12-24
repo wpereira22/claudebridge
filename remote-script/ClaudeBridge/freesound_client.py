@@ -5,8 +5,10 @@ import urllib.parse
 
 try:
     from . import bridge_config
+    from .access import safe_name
 except ImportError:
     import bridge_config
+    from access import safe_name
 
 FREESOUND_API_BASE = "https://freesound.org/apiv2"
 DOWNLOAD_DIR = bridge_config.get_path("freesound_download_dir")
@@ -50,6 +52,7 @@ def search(query, duration_min=None, duration_max=None, tag=None, api_key=None):
 
 def download(sound_id, filename, api_key=None):
     """Download HQ preview OGG for a sound. Returns local file path."""
+    safe_name(filename)
     if api_key is None:
         api_key = _load_key()
 

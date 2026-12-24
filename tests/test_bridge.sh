@@ -24,6 +24,13 @@ if [ -z "$PORT" ]; then
 fi
 
 BASE="http://127.0.0.1:${PORT}"
+
+# Send the shared key if there is one, as cb does.
+KEY="${CLAUDEBRIDGE_KEY:-$(cat "$HOME/.claudebridge/key" 2>/dev/null || true)}"
+if [ -n "$KEY" ]; then
+    curl() { command curl -H "Authorization: Bearer $KEY" "$@"; }
+fi
+
 echo "==> Testing ClaudeBridge at $BASE"
 
 # ── Tone Memory ─────────────────────────────────────────────────────────────

@@ -1,6 +1,11 @@
 import os
 import json
 
+try:
+    from .access import safe_name
+except ImportError:
+    from access import safe_name
+
 LAYOUTS_DIR = os.path.join(os.path.dirname(__file__), "layouts")
 
 
@@ -50,7 +55,7 @@ def apply_layout(song, name):
                 track = _find_track(song, action["name_contains"])
                 if track:
                     track.mute = bool(action.get("mute", True))
-                    applied.append(f"muted {track.name}")
+                    applied.append(f"{'muted' if track.mute else 'unmuted'} {track.name}")
             elif action_type == "set_volume":
                 track = _find_track(song, action["name_contains"])
                 if track:
@@ -64,6 +69,7 @@ def apply_layout(song, name):
 
 def save_layout(song, name):
     """Snapshot current session state as a named layout JSON."""
+    safe_name(name)
     os.makedirs(LAYOUTS_DIR, exist_ok=True)
     actions = []
     for track in song.tracks:
@@ -85,6 +91,7 @@ def save_layout(song, name):
 
 
 def _load_layout(name):
+    safe_name(name)
     path = os.path.join(LAYOUTS_DIR, f"{name}.json")
     if not os.path.exists(path):
         return None

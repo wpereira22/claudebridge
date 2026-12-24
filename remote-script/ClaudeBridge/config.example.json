@@ -1,5 +1,6 @@
 {
   "bind_host": "127.0.0.1",
+  "key_file": "~/.claudebridge/key",
   "sample_dirs": [
     "~/Music/Ableton/User Library/Samples",
     "~/Music/Samples"

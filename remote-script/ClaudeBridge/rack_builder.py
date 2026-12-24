@@ -1,4 +1,5 @@
 import os
+import re
 
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 
@@ -63,16 +64,29 @@ def load_rack_template(song, browser, track_index, template_name):
     return {"ok": True, "template": template_name, "track": track.name, "file": fname}
 
 
+def _macro_params(device):
+    """Return a rack's macro parameters, in order.
+
+    Live has no "macros" list. The macros are ordinary parameters whose
+    original_name stays "Macro 1", "Macro 2" and so on after they are renamed.
+    """
+    if not getattr(device, "can_have_chains", False):
+        return []
+    return [p for p in device.parameters
+            if re.fullmatch(r"Macro \d+", str(getattr(p, "original_name", p.name)))]
+
+
 def get_macro_info(song, track_index, device_index):
     """Return current macro names and values for a rack device."""
     track = song.tracks[track_index]
     device = track.devices[device_index]
 
-    if not hasattr(device, "macros"):
-        return {"error": "Device is not a rack (no macros attribute)"}
+    params = _macro_params(device)
+    if not params:
+        return {"error": "Device is not a rack, or it has no macros"}
 
     macros = []
-    for i, m in enumerate(device.macros):
+    for i, m in enumerate(params):
         macros.append({
             "index": i,
             "name": m.name,
@@ -88,10 +102,9 @@ def set_macro_value(song, track_index, device_index, macro_index, value):
     track = song.tracks[track_index]
     device = track.devices[device_index]
 
-    if not hasattr(device, "macros"):
-        return {"error": "Device is not a rack"}
-
-    macros = device.macros
+    macros = _macro_params(device)
+    if not macros:
+        return {"error": "Device is not a rack, or it has no macros"}
     if macro_index < 0 or macro_index >= len(macros):
         return {"error": f"Macro index {macro_index} out of range (0-{len(macros)-1})"}
 
