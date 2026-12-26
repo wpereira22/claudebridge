@@ -2,6 +2,7 @@
   "name": "claudebridge-cli",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "CLI for controlling Ableton Live via ClaudeBridge",
   "bin": {
     "cb": "./dist/index.js"

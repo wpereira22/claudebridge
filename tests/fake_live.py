@@ -60,6 +60,11 @@ sys.modules.update({"Live": Live, "_Framework": framework,
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "remote-script"))
 module = importlib.import_module("ClaudeBridge.ClaudeBridge")
 
+# Not the real 8766 to 8775: a Live that is open on this computer must not be
+# found, changed or shadowed by the tests.
+FIRST_PORT = 28766
+module.PORTS = range(FIRST_PORT, FIRST_PORT + 10)
+
 
 def param(name, value=0.0, original_name=None):
     return NS(name=name, original_name=original_name or name, value=value,

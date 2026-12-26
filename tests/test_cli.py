@@ -24,6 +24,7 @@ def key_file(tmp_path):
 def cb(*args, **env):
     base = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDEBRIDGE_")}
     base["HOME"] = "/nonexistent"
+    base["CLAUDEBRIDGE_FIRST_PORT"] = str(fake_live.FIRST_PORT)
     return subprocess.run(["node", CB, *args], env={**base, **env},
                           capture_output=True, text=True, timeout=30)
 

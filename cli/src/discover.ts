@@ -1,6 +1,8 @@
 import { HOST, loadKey, Reply, send } from "./client.js";
 
-const PORTS = Array.from({ length: 10 }, (_, i) => 8766 + i);
+// The tests set another first port, so they can never reach a Live that is open.
+const FIRST_PORT = Number(process.env.CLAUDEBRIDGE_FIRST_PORT) || 8766;
+const PORTS = Array.from({ length: 10 }, (_, i) => FIRST_PORT + i);
 
 export interface Bridge {
   port: number;
